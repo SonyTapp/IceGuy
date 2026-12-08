@@ -1,0 +1,11 @@
+# CLAUDE.md – IceGuy
+
+Read `README.md` first (folders, controls, animation checklist).
+
+- The game is one page, `game/index.html` (canvas + plain JS, no build step), published as a claude.ai artifact
+  from files: `index.html`, `sprites/sprites.json` and the `sprites/*.webp` strips it loads (list in `NEED` at the top of the script).
+- Sprites: never hand-edit `game/sprites/`; change `tools/cut_sprites.py` or the sheets in `art/`, then rerun the tool.
+  Each strip = 8 frames side by side; `ax, ay` in `sprites.json` is the feet point every frame is drawn from.
+- All IceGuy sheets face right; the game mirrors them for left.
+- Must stay playable on iPhone with the on-screen buttons (test a 390×664 portrait viewport) and with the keyboard.
+- The owner's main character is IceGuy; the lantern wanderer (`art/wanderer/`) is a side character.

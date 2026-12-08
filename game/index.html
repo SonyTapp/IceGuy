@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>IceGuy</title>
+<meta name="claude:search" content="IceGuy is a playable 2D side-scrolling platformer prototype starring a small crystal-ice character. Run, jump, double jump, dash, punch combos, dive strikes and ice blasts across a frozen night level with floating ice platforms, smashing frost crystals on the way to a glowing goal. Plays with on-screen touch buttons on a phone or with the keyboard.">
+<style>
+/* VOICE: playful, crisp, wintry; a small game in a handsome frame.
+   IDEA: a frozen night stage, the sprite is the star.
+   PICTURE: full-screen canvas: aurora sky, parallax ice ridges, floating ice slabs.
+   COLOUR and TYPE: deep indigo night, glacier cyan, one warm accent for the goal glow; Baloo 2.
+   LAYOUT: canvas fills the screen; touch pad bottom-left, action buttons bottom-right. */
+:root{color-scheme:dark;--ink:#eaf6ff;--glass:rgba(160,210,255,.16);--edge:rgba(190,230,255,.45);--hot:#7fe3ff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1030;color:var(--ink);overflow:hidden;overscroll-behavior:none;
+ font:600 16px/1.3 "Baloo 2",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
+ display:flex;justify-content:space-between;align-items:center;gap:10px;pointer-events:none}
+.hud b{font-size:22px;letter-spacing:.3px;text-shadow:0 2px 8px #0008}
+.pill{pointer-events:auto;background:var(--glass);border:1px solid var(--edge);border-radius:999px;padding:6px 14px;color:var(--ink);font:inherit;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+button.pill{cursor:pointer;min-height:36px}
+.right{display:flex;gap:8px;align-items:center}
+.pad{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;touch-action:none}
+.pad.l{left:max(14px,env(safe-area-inset-left));grid-template-columns:repeat(3,64px);grid-template-rows:64px 64px}
+.pad.r{right:max(14px,env(safe-area-inset-right));grid-template-columns:repeat(3,64px);grid-template-rows:64px 64px}
+.k{display:grid;place-items:center;border-radius:20px;background:var(--glass);border:1.5px solid var(--edge);color:var(--ink);
+ backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-size:15px;line-height:1;text-align:center;transition:transform .06s,background .06s}
+.k svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.k small{display:block;font-size:11px;opacity:.8;margin-top:3px;font-weight:600}
+.k.on{background:rgba(127,227,255,.42);transform:scale(.93)}
+.k.big{border-radius:50%}
+#kL{grid-column:1;grid-row:2}#kD{grid-column:2;grid-row:2}#kR{grid-column:3;grid-row:2}
+#kA{grid-column:3;grid-row:1/3;align-self:end;width:76px;height:76px;margin-left:-12px}
+#kB{grid-column:2;grid-row:2}#kX{grid-column:2;grid-row:1}#kS{grid-column:1;grid-row:2}
+#kA{background:rgba(127,227,255,.26)}
+.hint{position:fixed;left:50%;top:max(58px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);width:min(92vw,560px);
+ text-align:center;font-size:14px;font-weight:500;line-height:1.45;background:rgba(10,16,50,.55);border:1px solid var(--edge);border-radius:14px;padding:10px 14px;
+ transition:opacity .6s;pointer-events:none}
+.hint.gone{opacity:0}
+.over{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,10,36,.55);text-align:center;padding:20px}
+.over[hidden]{display:none}
+.over h1{font-size:clamp(38px,9vw,64px);margin:0 0 4px;line-height:1.05;text-shadow:0 4px 24px #3cf8}
+.over p{margin:0 0 16px;font-weight:500;opacity:.9}
+.bar{width:220px;height:10px;border-radius:9px;background:#ffffff22;overflow:hidden;margin:10px auto 0}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fe3ff,#c8b6ff);transition:width .2s}
+.over button{font-size:20px;padding:10px 26px;min-height:48px}
+@media (pointer:fine){.pad .k small{display:block}}
+@media (max-height:430px){.pad.l,.pad.r{grid-template-columns:repeat(3,56px);grid-template-rows:56px 56px}#kA{width:66px;height:66px}}
+@media (prefers-reduced-motion:reduce){.k{transition:none}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><b>IceGuy</b><div class="right"><span class="pill" id="score">Crystals 0/0</span><button class="pill" id="restart" type="button">Restart</button></div></div>
+<div class="hint" id="hint">◀ ▶ move (hold to run) · <b>Jump</b> twice to double jump · <b>Hit</b> 3 times for a combo<br><b>Ice</b> fires a blast · <b>Dash</b> zips forward · ▼ + <b>Hit</b> in the air = dive strike<br><span style="opacity:.7">Keys: arrows/WASD, Space jump, J hit, K ice, L dash</span></div>
+<div class="pad l" id="padL">
+ <div class="k" id="kL" data-k="left"><svg viewBox="0 0 32 32"><path d="M20 6 10 16l10 10"/></svg></div>
+ <div class="k" id="kD" data-k="down"><svg viewBox="0 0 32 32"><path d="m7 12 9 9 9-9"/></svg></div>
+ <div class="k" id="kR" data-k="right"><svg viewBox="0 0 32 32"><path d="m12 6 10 10-10 10"/></svg></div>
+</div>
+<div class="pad r" id="padR">
+ <div class="k" id="kS" data-k="dash">Dash<small>L</small></div>
+ <div class="k" id="kX" data-k="ice">Ice<small>K</small></div>
+ <div class="k" id="kB" data-k="hit">Hit<small>J</small></div>
+ <div class="k big" id="kA" data-k="jump">Jump<small>Space</small></div>
+</div>
+<div class="over" id="load"><div><h1>IceGuy</h1><p id="loadTxt">Loading sprites…</p><div class="bar"><i id="loadBar"></i></div></div></div>
+<div class="over" id="win" hidden><div><h1>Level clear!</h1><p id="winTxt"></p><button class="pill" id="again" type="button">Play again</button></div></div>
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const NEED=['idle','walk','run','jump','fall-land','double-jump','punch','combo-punch-2','combo-kick-3','ice-blast','dash-start','crouch-crawl','air-strike','dive-strike','victory','spawn'];
+const SPR={};
+// ---------- level (world units, y grows downward, ground top = 0) ----------
+const LEVEL_W=3400, GOAL_X=3180;
+const PLATS=[[420,-120,200],[700,-230,180],[1000,-140,220],[1250,-260,160],[1520,-370,200],[1800,-200,240],[2150,-120,180],[2380,-250,200],[2650,-360,180],[2880,-190,160]];
+const CRATE_SPOTS=[[560,0],[790,-230],[1330,-260],[1620,-370],[1960,0],[2470,-250],[2740,-360],[3000,0]];
+const DRAW=0.42, HB_W=40, HB_H=84;
+let crates,proj,parts,P,cam,shake,won,t0;
+const keys={},held={},pressed={};
+// ---------- input: touch buttons with finger sliding + keyboard ----------
+const ptr=new Map();
+function btnAt(x,y){const el=document.elementFromPoint(x,y);const k=el&&el.closest&&el.closest('[data-k]');return k?k.dataset.k:null}
+function syncTouch(){const now=new Set(ptr.values());for(const k of ['left','right','down','jump','hit','ice','dash']){const on=now.has(k);if(on&&!held['t'+k])pressed[k]=true;held['t'+k]=on;document.querySelector(`[data-k="${k}"]`).classList.toggle('on',on||!!keys[k])}}
+for(const pad of document.querySelectorAll('.pad')){
+ pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture?.(e.pointerId);ptr.set(e.pointerId,btnAt(e.clientX,e.clientY));syncTouch();firstInput()});
+ pad.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;e.preventDefault();ptr.set(e.pointerId,btnAt(e.clientX,e.clientY));syncTouch()});
+ const up=e=>{ptr.delete(e.pointerId);syncTouch()};
+ pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);pad.addEventListener('lostpointercapture',up);
+}
+const KM={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowDown:'down',KeyS:'down',Space:'jump',ArrowUp:'jump',KeyW:'jump',KeyZ:'jump',KeyJ:'hit',KeyX:'hit',KeyK:'ice',KeyC:'ice',KeyL:'dash',ShiftLeft:'dash',ShiftRight:'dash'};
+addEventListener('keydown',e=>{const k=KM[e.code];if(!k)return;e.preventDefault();if(!keys[k])pressed[k]=true;keys[k]=true;document.querySelector(`[data-k="${k}"]`)?.classList.add('on');firstInput()});
+addEventListener('keyup',e=>{const k=KM[e.code];if(!k)return;keys[k]=false;if(!held['t'+k])document.querySelector(`[data-k="${k}"]`)?.classList.remove('on')});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;ptr.clear();syncTouch()});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+const down=k=>!!(keys[k]||held['t'+k]);
+const tap=k=>{const v=!!pressed[k];pressed[k]=false;return v};
+let hinted=false;function firstInput(){if(hinted)return;hinted=true;setTimeout(()=>document.getElementById('hint').classList.add('gone'),4500)}
+// ---------- loading ----------
+async function load(){
+ const meta=await (await fetch('sprites/sprites.json')).json();let done=0;
+ await Promise.all(NEED.map(n=>new Promise((res,rej)=>{const m=meta[n],img=new Image();img.onload=()=>{SPR[n]={...m,img};done++;
+  document.getElementById('loadBar').style.width=(done/NEED.length*100)+'%';document.getElementById('loadTxt').textContent=`Loading sprites… ${done}/${NEED.length}`;res()};img.onerror=()=>rej(new Error('Could not load '+m.file));img.src='sprites/'+m.file})));
+}
+// ---------- game state ----------
+function reset(){
+ crates=CRATE_SPOTS.map(([x,y])=>({x,y,alive:true,wob:Math.random()*6}));
+ proj=[];parts=[];shake=0;won=false;
+ P={x:120,y:0,vx:0,vy:0,face:1,ground:true,jumps:0,coyote:0,holdT:0,act:'spawn',actT:0,queued:false,hitDone:false,djT:0,landT:1,dropT:0,airDash:true,cool:0,anim:'spawn',frame:0};
+ cam={x:0,y:-400};document.getElementById('win').hidden=true;score();
+}
+function score(){document.getElementById('score').textContent=`Crystals ${crates.filter(c=>!c.alive).length}/${crates.length}`}
+function setAct(a){P.act=a;P.actT=0;P.hitDone=false;P.queued=false}
+const ACT={ // frames to play, fps, lock movement
+ spawn:{s:'spawn',f:[0,1,2,3,4,5,6,7],fps:11},
+ hit1:{s:'punch',f:[1,2,3,4,5,6],fps:20,hit:3},
+ hit2:{s:'combo-punch-2',f:[1,2,3,4,5,6],fps:20,hit:3},
+ hit3:{s:'combo-kick-3',f:[1,2,3,4,5,6,7],fps:18,hit:3},
+ ice:{s:'ice-blast',f:[0,1,2,3,4,5,6],fps:15,shoot:3},
+ dash:{s:'dash-start',f:[1,2,3,4,5],fps:18},
+ air:{s:'air-strike',f:[0,1,2,3,4,5,6,7],fps:22,hit:3},
+ dive:{s:'dive-strike',f:[1],fps:10},
+ diveLand:{s:'dive-strike',f:[2,3,4,5,6,7],fps:16},
+ win:{s:'victory',f:[0,1,2,3,4,5,6,7],fps:9,loop:true}
+};
+function breakCrate(c){c.alive=false;score();shake=Math.max(shake,6);
+ for(let i=0;i<18;i++)parts.push({x:c.x,y:c.y-30,vx:(Math.random()-.5)*520,vy:-Math.random()*520-120,life:.9+Math.random()*.5,r:Math.random()*6,s:5+Math.random()*7})}
+function hitBox(x0,x1,y0,y1){for(const c of crates)if(c.alive&&c.x>x0&&c.x<x1&&c.y-25>y0&&c.y-25<y1)breakCrate(c)}
+function surfaceBelow(x,yPrev,yNow){ // one-way platforms + ground
+ let best=null;for(const [px,py,w] of PLATS){if(x>px-6&&x<px+w+6&&yPrev<=py+1&&yNow>=py&&(best===null||py<best))best=py}
+ if(yNow>=0&&(best===null||0<best))best=0;return best}
+function step(dt){
+ const a=ACT[P.act],L=down('left'),R=down('right'),D=down('down');
+ const dir=(R?1:0)-(L?1:0);
+ P.cool-=dt;P.dropT-=dt;P.djT-=dt;P.landT+=dt;P.actT+=dt;
+ if(P.act==='win'){P.vx*=.85}
+ else if(a){
+  const fi=Math.floor(P.actT*a.fps);
+  if(P.act.startsWith('hit')){P.vx*=.82;if(tap('hit')&&fi>=2)P.queued=true}
+  if(a.hit!==undefined&&fi>=a.hit&&!P.hitDone){P.hitDone=true;const r=P.act==='air'?95:85;hitBox(P.face>0?P.x:P.x-r,P.face>0?P.x+r:P.x,P.y-110,P.y+10)}
+  if(P.act==='ice'){P.vx*=.8;if(fi>=a.shoot&&!P.hitDone){P.hitDone=true;proj.push({x:P.x+P.face*50,y:P.y-48,vx:P.face*820,life:1.1})}}
+  if(P.act==='dash'){P.vx=P.face*720;P.vy=0}
+  if(P.act==='air'){P.vy=Math.min(P.vy,260);P.vx+= (dir*260-P.vx)*Math.min(1,dt*4)}
+  if(P.act==='dive'){P.vx*=.9;P.vy=1150}
+  if(P.act==='spawn'||P.act==='diveLand')P.vx*=.7;
+  if(P.act!=='dive'&&fi>=a.f.length){
+   const q=P.queued;const nxt=P.act==='hit1'&&q?'hit2':P.act==='hit2'&&q?'hit3':null;
+   if(P.act==='dash')P.vx=P.face*330;
+   setAct(nxt)}
+ }
+ if(!ACT[P.act]){ // free movement
+  if(dir)P.face=dir;P.holdT=dir?P.holdT+dt:0;
+  const crouch=D&&P.ground;
+  const target=crouch?dir*120:dir*(P.holdT>.35?340:180);
+  P.vx+=(target-P.vx)*Math.min(1,dt*(P.ground?14:6));
+  if(tap('jump')){
+   if(crouch&&P.y<0){P.dropT=.25;P.ground=false}
+   else if(P.ground||P.coyote>0){P.vy=-830;P.ground=false;P.coyote=0;P.jumps=1}
+   else if(P.jumps<2){P.vy=-740;P.jumps=2;P.djT=.4;burst(P.x,P.y,8)}
+  }
+  if(!down('jump')&&P.vy<-320&&P.djT<=0)P.vy=-320;
+  if(tap('hit')){if(P.ground)setAct('hit1');else if(D){setAct('dive');P.vy=1150;burst(P.x,P.y-40,6)}else setAct('air')}
+  else if(tap('ice')&&P.cool<=0){P.cool=.55;setAct('ice')}
+  else if(tap('dash')&&(P.ground||P.airDash)){if(!P.ground)P.airDash=false;setAct('dash');burst(P.x-P.face*20,P.y-20,6)}
+ } else {tap('jump');if(P.act!=='hit1'&&P.act!=='hit2')tap('hit');tap('ice');tap('dash')}
+ // physics
+ if(P.act!=='dash')P.vy=Math.min(P.vy+2300*dt,1150);
+ const yPrev=P.y;P.x+=P.vx*dt;P.y+=P.vy*dt;
+ P.x=Math.max(30,Math.min(LEVEL_W-30,P.x));
+ const wasGround=P.ground;
+ if(P.vy>=0){const s=P.dropT>0?(P.y>=0?0:null):surfaceBelow(P.x,yPrev,P.y);
+  if(s!==null){P.y=s;P.vy=0;if(!wasGround){P.landT=0;if(P.act==='dive'){setAct('diveLand');shake=10;burst(P.x,P.y,16);hitBox(P.x-130,P.x+130,P.y-160,P.y+40)}}P.ground=true;P.jumps=0;P.airDash=true}
+  else {if(wasGround)P.coyote=.1;P.ground=false}}
+ else P.ground=false;
+ // still standing on a platform?
+ if(P.ground&&P.y<0&&!PLATS.some(([px,py,w])=>py===P.y&&P.x>px-6&&P.x<px+w+6)){P.ground=false;P.coyote=.1}
+ P.coyote-=dt;
+ if(!won&&P.x>GOAL_X-20){won=true;setAct('win');P.vx=0;setTimeout(()=>{const n=crates.filter(c=>!c.alive).length;document.getElementById('winTxt').textContent=`You smashed ${n} of ${crates.length} crystals.`;document.getElementById('win').hidden=false},1200)}
+ // projectiles and particles
+ for(const p of proj){p.x+=p.vx*dt;p.life-=dt;for(const c of crates)if(c.alive&&Math.abs(c.x-p.x)<40&&Math.abs(c.y-28-p.y)<50){breakCrate(c);p.life=0}
+  if(Math.random()<.6)parts.push({x:p.x,y:p.y+(Math.random()-.5)*14,vx:-p.vx*.1,vy:(Math.random()-.5)*60,life:.35,r:0,s:3+Math.random()*3,g:0})}
+ proj=proj.filter(p=>p.life>0&&p.x>0&&p.x<LEVEL_W);
+ for(const q of parts){q.vy+=(q.g??1500)*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;q.r+=dt*6}
+ parts=parts.filter(q=>q.life>0);
+ shake*=Math.pow(.02,dt);
+ pickAnim();
+}
+function burst(x,y,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.5)*300,vy:-Math.random()*240,life:.5,r:Math.random()*6,s:3+Math.random()*4,g:600})}
+function pickAnim(){
+ const a=ACT[P.act];
+ if(a){const fi=Math.floor(P.actT*a.fps);P.anim=a.s;P.frame=a.f[a.loop?fi%a.f.length:Math.min(fi,a.f.length-1)];return}
+ const t=performance.now()/1000;
+ if(P.ground){
+  if(down('down')){P.anim='crouch-crawl';P.frame=Math.abs(P.vx)>20?4+Math.floor(t*10)%4:Math.min(3,Math.floor(P.landT*14))}
+  else if(P.landT<.16&&Math.abs(P.vx)<60){P.anim='fall-land';P.frame=4+Math.min(3,Math.floor(P.landT*25))}
+  else if(Math.abs(P.vx)>240){P.anim='run';P.frame=Math.floor(t*14)%8}
+  else if(Math.abs(P.vx)>25){P.anim='walk';P.frame=Math.floor(t*11)%8}
+  else{P.anim='idle';P.frame=Math.floor(t*7)%8}
+ } else if(P.djT>0){P.anim='double-jump';P.frame=Math.min(3,Math.floor((.4-P.djT)*12))}
+ else {P.anim='jump';P.frame=P.vy<-450?1:P.vy<-150?2:P.vy<150?3:P.vy<500?5:6}
+}
+// ---------- drawing ----------
+let W=0,H=0,DPR=1,SC=1,VW=0,VH=0;
+function resize(){DPR=Math.min(devicePixelRatio||1,2.5);W=innerWidth;H=innerHeight;cv.width=W*DPR|0;cv.height=H*DPR|0;
+ const portrait=H>W;SC=Math.min(H/(portrait?640:520),W/(portrait?470:640));VW=W/SC;VH=H/SC}
+addEventListener('resize',resize);
+function rng(s){return()=>(s=(s*16807)%2147483647)/2147483647}
+const RIDGES=[0.15,0.35].map((par,i)=>{const r=rng(7+i*13),pts=[];for(let x=-200;x<=LEVEL_W*par+2400;x+=60+r()*80)pts.push([x,-(i?160:300)*(.45+r()*.75)]);return{par,pts,col:i?'#1c2d63':'#162356'}});
+const STARS=Array.from({length:90},(_,i)=>{const r=rng(i*31+5);return[r(),r()*.6,r()*1.4+.3]});
+function drawBg(time){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#070b2b');g.addColorStop(.55,'#17266a');g.addColorStop(1,'#2d5aa0');
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#dff4ff';for(const [x,y,s] of STARS){ctx.globalAlpha=.35+.35*Math.sin(time*1.3+x*40);ctx.fillRect(((x*W*1.3-cam.x*.03)%W+W)%W,y*H,s,s)}
+ ctx.globalAlpha=1;
+ // aurora ribbons
+ for(let i=0;i<2;i++){ctx.beginPath();const base=H*(.18+i*.1);for(let x=0;x<=W;x+=20){const y=base+Math.sin(x*.006+time*.35+i*2)*22+Math.sin(x*.013-time*.2)*10;x?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+  ctx.strokeStyle=i?'rgba(170,140,255,.08)':'rgba(110,255,220,.09)';ctx.lineWidth=46;ctx.stroke();ctx.lineWidth=14;ctx.stroke()}
+ // ridges, ground-anchored with parallax
+ const groundScreen=(0-cam.y)*SC;
+ for(const r of RIDGES){ctx.beginPath();ctx.moveTo(0,H);for(const [x,y] of r.pts){const sx=(x-cam.x*r.par)*SC*.6;ctx.lineTo(sx,groundScreen+y*SC*.6*(1+r.par))}
+  ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=r.col;ctx.fill()}
+}
+function slab(x,y,w,h,top){ // icy surface block in world units
+ const g=ctx.createLinearGradient(0,y,0,y+(top?220:h));g.addColorStop(0,'#bfe9ff');g.addColorStop(top?.08:.12,'#7cc4ee');g.addColorStop(top?.45:1,top?'#2a5596':'#2b5c9c');if(top)g.addColorStop(1,'#16295e');
+ ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(x,y,w,h,top?0:10);ctx.fill();
+ ctx.fillStyle='#ecfaff';ctx.fillRect(x+(top?0:6),y,w-(top?0:12),4);
+}
+function drawWorld(time){
+ // ground
+ slab(cam.x-50,0,VW+100,VH+60,true);
+ ctx.fillStyle='rgba(255,255,255,.06)';for(let x=Math.floor(cam.x/140)*140;x<cam.x+VW+140;x+=140){ctx.beginPath();ctx.moveTo(x,24);ctx.lineTo(x+60,24);ctx.lineTo(x+30,70);ctx.fill()}
+ // platforms with icicles
+ for(const [x,y,w] of PLATS){if(x>cam.x+VW+40||x+w<cam.x-40)continue;slab(x,y,w,34,false);
+  ctx.fillStyle='#9fd6f7';for(let i=x+16;i<x+w-10;i+=26){const l=10+((i*7)%14);ctx.beginPath();ctx.moveTo(i-6,y+32);ctx.lineTo(i+6,y+32);ctx.lineTo(i,y+32+l);ctx.fill()}}
+ // goal crystal
+ const gy=-10,pul=.5+.5*Math.sin(time*3);
+ const rg=ctx.createRadialGradient(GOAL_X,gy-90,10,GOAL_X,gy-90,170);rg.addColorStop(0,`rgba(255,214,140,${.5+.25*pul})`);rg.addColorStop(1,'rgba(255,214,140,0)');
+ ctx.fillStyle=rg;ctx.fillRect(GOAL_X-180,gy-270,360,300);
+ crystal(GOAL_X,gy+10,1.9,'#ffe3a8','#f5a94e');
+ // frost crystals to smash
+ for(const c of crates)if(c.alive)crystal(c.x,c.y,.7+.03*Math.sin(time*2+c.wob),'#d9f3ff','#5aa8e6');
+}
+function crystal(x,y,s,lite,dark){ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ const sh=[[-22,-4,10,46,-.3],[0,0,14,64,0],[20,-2,10,42,.3]];
+ for(const [dx,dy,w,h,r] of sh){ctx.save();ctx.translate(dx,dy);ctx.rotate(r);ctx.beginPath();ctx.moveTo(-w,0);ctx.lineTo(-w,-h*.7);ctx.lineTo(0,-h);ctx.lineTo(w,-h*.7);ctx.lineTo(w,0);ctx.closePath();
+  ctx.fillStyle=dark;ctx.fill();ctx.beginPath();ctx.moveTo(-w,0);ctx.lineTo(-w,-h*.7);ctx.lineTo(0,-h);ctx.lineTo(0,0);ctx.closePath();ctx.fillStyle=lite;ctx.fill();ctx.restore()}
+ ctx.restore()}
+function drawPlayer(){
+ const s=SPR[P.anim];if(!s)return;
+ ctx.save();ctx.translate(P.x,P.y);ctx.scale(P.face*DRAW,DRAW);
+ if(P.act==='dash'){ctx.globalAlpha=.25;ctx.drawImage(s.img,P.frame*s.w,0,s.w,s.h,-s.ax-60,-s.ay,s.w,s.h);ctx.globalAlpha=1}
+ ctx.drawImage(s.img,P.frame*s.w,0,s.w,s.h,-s.ax,-s.ay,s.w,s.h);ctx.restore();
+}
+function drawFx(){
+ for(const p of proj){ctx.save();ctx.translate(p.x,p.y);ctx.scale(Math.sign(p.vx),1);
+  const g=ctx.createRadialGradient(0,0,2,0,0,46);g.addColorStop(0,'rgba(200,250,255,.9)');g.addColorStop(1,'rgba(120,220,255,0)');ctx.fillStyle=g;ctx.fillRect(-46,-46,92,92);
+  ctx.fillStyle='#effcff';ctx.beginPath();ctx.moveTo(34,0);ctx.lineTo(-6,-11);ctx.lineTo(-22,0);ctx.lineTo(-6,11);ctx.closePath();ctx.fill();ctx.restore()}
+ for(const q of parts){ctx.save();ctx.globalAlpha=Math.min(1,q.life*2);ctx.translate(q.x,q.y);ctx.rotate(q.r);ctx.fillStyle='#d4f2ff';ctx.beginPath();ctx.moveTo(0,-q.s);ctx.lineTo(q.s*.55,0);ctx.lineTo(0,q.s);ctx.lineTo(-q.s*.55,0);ctx.fill();ctx.restore()}
+}
+function render(time){
+ const portrait=H>W,gf=portrait?.58:.78;
+ const tx=Math.max(0,Math.min(LEVEL_W-VW,P.x-VW*.42));
+ const ty=Math.min(-gf*VH,P.y-VH*.5);
+ cam.x+=(tx-cam.x)*.14;cam.y+=(ty-cam.y)*.1;
+ ctx.setTransform(DPR,0,0,DPR,0,0);drawBg(time);
+ const sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;
+ ctx.setTransform(DPR*SC,0,0,DPR*SC,DPR*(-cam.x*SC+sx),DPR*(-cam.y*SC+sy));
+ drawWorld(time);drawPlayer();drawFx();
+}
+let last=0;
+function frame(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;step(dt);render(ts/1000);requestAnimationFrame(frame)}
+const restart=()=>{reset();cam.x=0};
+document.getElementById('restart').addEventListener('click',e=>{e.currentTarget.blur();restart()});
+document.getElementById('again').addEventListener('click',restart);
+resize();reset();
+load().then(()=>{document.getElementById('load').hidden=true;P.act='spawn';P.actT=0;requestAnimationFrame(frame)})
+ .catch(err=>{document.getElementById('loadTxt').textContent=err.message+'. Try reloading the page.'});
+}
+</script>
+</body>
+</html>

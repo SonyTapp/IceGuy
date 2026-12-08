@@ -1510,5 +1510,117 @@
     210.6
    ]
   ]
+ },
+ "boss-idle": {
+  "file": "boss-idle.webp",
+  "frames": 4,
+  "w": 148,
+  "h": 121,
+  "ax": 70.0,
+  "ay": 116.0
+ },
+ "boss-alert": {
+  "file": "boss-alert.webp",
+  "frames": 4,
+  "w": 107,
+  "h": 134,
+  "ax": 55.0,
+  "ay": 129.0
+ },
+ "boss-walk": {
+  "file": "boss-walk.webp",
+  "frames": 6,
+  "w": 109,
+  "h": 96,
+  "ax": 63.0,
+  "ay": 87.0
+ },
+ "boss-run": {
+  "file": "boss-run.webp",
+  "frames": 5,
+  "w": 107,
+  "h": 112,
+  "ax": 59.0,
+  "ay": 103.0
+ },
+ "boss-jump": {
+  "file": "boss-jump.webp",
+  "frames": 4,
+  "w": 86,
+  "h": 91,
+  "ax": 42.0,
+  "ay": 86.0
+ },
+ "boss-land": {
+  "file": "boss-land.webp",
+  "frames": 5,
+  "w": 166,
+  "h": 116,
+  "ax": 81.0,
+  "ay": 105.0
+ },
+ "boss-hurt": {
+  "file": "boss-hurt.webp",
+  "frames": 4,
+  "w": 102,
+  "h": 93,
+  "ax": 51.0,
+  "ay": 85.0
+ },
+ "boss-stun": {
+  "file": "boss-stun.webp",
+  "frames": 4,
+  "w": 90,
+  "h": 95,
+  "ax": 45.0,
+  "ay": 90.0
+ },
+ "boss-slam": {
+  "file": "boss-slam.webp",
+  "frames": 6,
+  "w": 214,
+  "h": 113,
+  "ax": 104.0,
+  "ay": 108.0
+ },
+ "boss-swipe": {
+  "file": "boss-swipe.webp",
+  "frames": 5,
+  "w": 157,
+  "h": 97,
+  "ax": 71.0,
+  "ay": 92.0
+ },
+ "boss-charge": {
+  "file": "boss-charge.webp",
+  "frames": 4,
+  "w": 174,
+  "h": 103,
+  "ax": 74.0,
+  "ay": 93.0
+ },
+ "boss-shot": {
+  "file": "boss-shot.webp",
+  "frames": 2,
+  "w": 112,
+  "h": 99,
+  "ax": 48.0,
+  "ay": 94.0
+ },
+ "boss-shard": {
+  "file": "boss-shard.webp",
+  "frames": 1,
+  "w": 32,
+  "h": 27,
+  "ax": 15.0,
+  "ay": 22.0
+ },
+ "boss-death": {
+  "file": "boss-death.webp",
+  "frames": 5,
+  "w": 173,
+  "h": 125,
+  "ax": 89.0,
+  "ay": 120.0
  }
 }

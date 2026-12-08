@@ -16,13 +16,13 @@ number of pieces.
 import json, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "art/boss/crystal-guardian.png"
 OUT = ROOT / "game/sprites"
-SCALE = 1.0  # sheet frames are small (~100px), keep full size
+SCALE = 2.0  # sheet frames are small (~100px): upscale 2x + sharpen so he can be drawn big
 
 # name: (x0, y0, x1, y1, pieces, keep) - keep = which pieces become frames
 PANELS = {
@@ -129,7 +129,10 @@ def main():
             im = Image.fromarray(rgba, "RGBA")
             strip.paste(im, (i * cw + pad + int(round(ax - fx)), pad + int(round(ay - fy))), im)
         if SCALE != 1:
-            strip = strip.resize((round(strip.width * SCALE), round(strip.height * SCALE)), Image.LANCZOS)
+            big = strip.convert("RGBa").resize((round(strip.width * SCALE), round(strip.height * SCALE)), Image.LANCZOS).convert("RGBA")
+            rgb = big.convert("RGB").filter(ImageFilter.UnsharpMask(radius=2, percent=90, threshold=2))
+            rgb.putalpha(big.getchannel("A"))
+            strip = rgb
         fname = f"boss-{name}.webp"
         strip.save(OUT / fname, "WEBP", quality=90, method=6)
         meta[f"boss-{name}"] = {"file": fname, "frames": len(frames), "w": round(cw * SCALE), "h": round(ch * SCALE),

@@ -2,6 +2,8 @@
 
 Usage: python3 tools/cut_sprites.py [scale]
        ONLY=idle,walk python3 tools/cut_sprites.py   (redo just those)
+       SET=wanderer python3 tools/cut_sprites.py     (art/wanderer/sheets ->
+            wanderer-<sheet name>; gentler cut that keeps his dark grey robes)
 
 Reads  art/iceguy/sheets/*.jpg  (each sheet = 8 frames, 4 across, 2 down,
 flat grey background) and writes:
@@ -20,13 +22,14 @@ from PIL import Image
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "art/iceguy/sheets"
+SET = os.environ.get("SET", "iceguy")
+SRC = ROOT / f"art/{SET}/sheets"
 OUT = ROOT / "game/sprites"
 SCALE = float(sys.argv[1]) if len(sys.argv) > 1 else 0.36
 COLS, ROWS = 4, 2
 
 
-def cut_cell(rgb):
+def cut_cell(rgb, gentle=False):
     """Return an RGBA cell with the grey background made transparent."""
     a = rgb.astype(np.int16)
     bg = np.median(np.concatenate([a[:6].reshape(-1, 3), a[-6:].reshape(-1, 3)]), axis=0)
@@ -34,6 +37,8 @@ def cut_cell(rgb):
     dist = np.abs(a - bg).sum(2)
     # background-like: close to the backdrop, or a neutral grey shadow
     greyish = (dist < 34) | ((chroma < 26) & (a.mean(2) < bg.mean() + 8))
+    if gentle:  # dark grey cloth is close to "neutral": only take the backdrop itself
+        greyish = dist < 26
     lab, _ = ndimage.label(greyish)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bgmask = np.isin(lab, edge[edge > 0])
@@ -88,13 +93,14 @@ def body_feet(fg):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    meta = {}
     only = os.environ.get("ONLY", "").split(",") if os.environ.get("ONLY") else None
     meta_path = OUT / "sprites.json"
-    if only and meta_path.exists():
-        meta = json.loads(meta_path.read_text())
+    meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
     for f in sorted(SRC.glob("*.jpg")):
-        name = f.stem.split("-", 1)[1] if "-" in f.stem else f.stem
+        if SET == "iceguy":
+            name = f.stem.split("-", 1)[1] if "-" in f.stem else f.stem
+        else:
+            name = f"{SET}-{f.stem}"
         if only and name not in only:
             continue
         sheet = np.asarray(Image.open(f).convert("RGB"))
@@ -103,7 +109,7 @@ def main():
         cells, feet = [], []
         for r in range(ROWS):
             for c in range(COLS):
-                cell, fg = cut_cell(sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw])
+                cell, fg = cut_cell(sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw], gentle=SET != "iceguy")
                 cells.append(cell)
                 feet.append(body_feet(fg))
         # one crop box for all frames
